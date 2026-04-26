@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useUser } from "@clerk/react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -38,6 +38,7 @@ import {
   Clock,
   ExternalLink,
   HelpCircle,
+  Lightbulb,
   LineChart,
   Loader2,
   PackageSearch,
@@ -52,9 +53,13 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
-  Wallet
+  Wallet,
+  X
 } from "lucide-react";
 import type { Tracker, ProductInfo, StoreBreakdown } from "@workspace/api-client-react";
+import { HelpDialog } from "@/components/help-dialog";
+
+const PRO_TIP_KEY = "pricedrop_pro_tip_dismissed";
 
 export default function Dashboard() {
   const { user } = useUser();
@@ -81,6 +86,16 @@ export default function Dashboard() {
 
   // Delete Dialog State
   const [trackerToDelete, setTrackerToDelete] = useState<Tracker | null>(null);
+
+  // Pro tip dismissal state
+  const [proTipDismissed, setProTipDismissed] = useState(true);
+  useEffect(() => {
+    setProTipDismissed(localStorage.getItem(PRO_TIP_KEY) === "true");
+  }, []);
+  const dismissProTip = () => {
+    localStorage.setItem(PRO_TIP_KEY, "true");
+    setProTipDismissed(true);
+  };
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,6 +261,53 @@ export default function Dashboard() {
             </Button>
           )}
         </div>
+
+        {/* Pro Tip Banner — dismissible */}
+        {!proTipDismissed && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <Card className="border-amber-200 dark:border-amber-900/40 bg-gradient-to-r from-amber-50 to-amber-50/50 dark:from-amber-950/20 dark:to-amber-950/10">
+              <CardContent className="p-4 sm:p-5">
+                <div className="flex items-start gap-3">
+                  <div className="shrink-0 w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 flex items-center justify-center">
+                    <Lightbulb className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm text-amber-900 dark:text-amber-200 mb-1">
+                      Pro tip: Test your email alerts in 30 seconds
+                    </p>
+                    <p className="text-sm text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
+                      Add any product and set a target price <strong>higher</strong> than the current price.
+                      You'll receive an email instantly — perfect for confirming everything is wired up correctly.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <HelpDialog
+                        trigger={
+                          <Button variant="outline" size="sm" className="h-8 bg-white dark:bg-background gap-2">
+                            <HelpCircle className="h-3.5 w-3.5" />
+                            Read the full guide
+                          </Button>
+                        }
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-amber-700 dark:text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-900/30 shrink-0"
+                    onClick={dismissProTip}
+                    aria-label="Dismiss tip"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -592,12 +654,24 @@ export default function Dashboard() {
                       <Target className="h-8 w-8" />
                     </div>
                     <h3 className="text-xl font-bold mb-2">No trackers yet</h3>
-                    <p className="text-muted-foreground max-w-sm mb-6">
+                    <p className="text-muted-foreground max-w-md mb-6">
                       Paste an Amazon India or Flipkart product URL in the box above to start monitoring prices.
+                      First time? Open the help guide for a step-by-step walkthrough.
                     </p>
-                    <Button onClick={() => document.getElementById("add-tracker-form")?.focus()} variant="outline">
-                      Add Your First Tracker
-                    </Button>
+                    <div className="flex flex-wrap gap-2 justify-center">
+                      <Button onClick={() => document.getElementById("add-tracker-form")?.focus()}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Your First Tracker
+                      </Button>
+                      <HelpDialog
+                        trigger={
+                          <Button variant="outline">
+                            <HelpCircle className="mr-2 h-4 w-4" />
+                            How to copy a URL
+                          </Button>
+                        }
+                      />
+                    </div>
                   </CardContent>
                 </Card>
               )}
