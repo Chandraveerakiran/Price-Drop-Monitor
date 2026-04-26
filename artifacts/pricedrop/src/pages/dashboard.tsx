@@ -386,7 +386,7 @@ export default function Dashboard() {
                             Target Price (₹)
                             <Tooltip>
                               <TooltipTrigger><HelpCircle className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
-                              <TooltipContent>We'll email you when the price drops below this amount.</TooltipContent>
+                              <TooltipContent>We'll email you when the price drops to this amount or lower. Tip: set it above the current price to test the alert instantly.</TooltipContent>
                             </Tooltip>
                           </Label>
                           <div className="relative">
@@ -397,7 +397,6 @@ export default function Dashboard() {
                               id="target-price"
                               type="number"
                               min="1"
-                              max={previewProduct?.currentPrice ? previewProduct.currentPrice - 1 : undefined}
                               value={targetPrice}
                               onChange={(e) => setTargetPrice(e.target.value)}
                               placeholder="e.g. 999" 
@@ -405,6 +404,11 @@ export default function Dashboard() {
                               required
                             />
                           </div>
+                          {previewProduct && Number(targetPrice) >= previewProduct.currentPrice && (
+                            <p className="text-xs text-amber-600 dark:text-amber-400">
+                              Heads up: target is at or above the current price — you'll get an email alert immediately.
+                            </p>
+                          )}
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="nickname">Nickname (Optional)</Label>

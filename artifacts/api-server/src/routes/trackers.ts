@@ -10,9 +10,10 @@ import {
   CreateTrackerBody,
   UpdateTrackerBody,
 } from "@workspace/api-zod";
-import { requireAuth, asAuthed } from "../lib/auth";
-import { scrapeProduct, ScraperError } from "../lib/scraper";
+import { requireAuth, asAuthed, getUserContact } from "../lib/auth";
+import { scrapeProduct, ScraperError, type Store } from "../lib/scraper";
 import { checkSingleTracker } from "../lib/checkPrices";
+import { sendPriceDropEmail } from "../lib/email";
 import { serializeTracker } from "../lib/serializers";
 
 const router: IRouter = Router();
@@ -94,6 +95,46 @@ router.post("/trackers", async (req, res) => {
       trackerId: created.id,
       price: String(product.currentPrice),
     });
+
+    if (triggeredImmediately) {
+      try {
+        const savings = Math.max(0, product.currentPrice - product.currentPrice);
+        const contact = await getUserContact(userId);
+        const emailResult = await sendPriceDropEmail({
+          to: contact.email || "",
+          userName: contact.firstName,
+          productTitle: product.title,
+          store: product.store as Store,
+          imageUrl: product.imageUrl,
+          productUrl: product.productUrl,
+          currency: product.currency,
+          currentPrice: product.currentPrice,
+          targetPrice,
+          originalPrice: product.currentPrice,
+          savings,
+        });
+        await db.insert(notificationsTable).values({
+          userId,
+          trackerId: created.id,
+          title: product.title,
+          store: product.store,
+          imageUrl: product.imageUrl,
+          productUrl: product.productUrl,
+          currency: product.currency,
+          priceAtAlert: String(product.currentPrice),
+          targetPrice: String(targetPrice),
+          originalPrice: String(product.currentPrice),
+          savings: String(savings),
+          emailSent: emailResult.ok,
+        });
+        req.log.info(
+          { trackerId: created.id, emailSent: emailResult.ok },
+          "Tracker created at-or-below target — alert sent",
+        );
+      } catch (e) {
+        req.log.warn({ err: e, trackerId: created.id }, "Immediate alert failed");
+      }
+    }
 
     res.status(201).json(serializeTracker(created));
   } catch (err) {
