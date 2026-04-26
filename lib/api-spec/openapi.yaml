@@ -3,13 +3,21 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: PriceDrop Alert API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: trackers
+    description: Product price trackers
+  - name: notifications
+    description: Price drop notification history
+  - name: stats
+    description: User dashboard statistics
+  - name: lookup
+    description: Live product lookup
 paths:
   /healthz:
     get:
@@ -24,6 +32,197 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /lookup:
+    post:
+      operationId: lookupProduct
+      tags: [lookup]
+      summary: Look up live product info from a URL
+      description: Fetches the product title, image, current price and detected store from an Amazon India or Flipkart URL without saving a tracker.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LookupRequest"
+      responses:
+        "200":
+          description: Product info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductInfo"
+        "400":
+          description: Invalid or unsupported URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trackers:
+    get:
+      operationId: listTrackers
+      tags: [trackers]
+      summary: List the current user's trackers
+      responses:
+        "200":
+          description: Trackers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Tracker"
+    post:
+      operationId: createTracker
+      tags: [trackers]
+      summary: Create a new product tracker
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTrackerRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tracker"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Already tracking this product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /trackers/{id}:
+    get:
+      operationId: getTracker
+      tags: [trackers]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tracker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackerDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateTracker
+      tags: [trackers]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTrackerRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tracker"
+    delete:
+      operationId: deleteTracker
+      tags: [trackers]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /trackers/{id}/check:
+    post:
+      operationId: checkTrackerNow
+      tags: [trackers]
+      summary: Force a price check for this tracker right now
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated tracker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tracker"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List all sent price drop notifications for the current user
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /stats/dashboard:
+    get:
+      operationId: getDashboardStats
+      tags: [stats]
+      summary: Aggregate stats for the user's dashboard header
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /stats/store-breakdown:
+    get:
+      operationId: getStoreBreakdown
+      tags: [stats]
+      summary: Per-store counts of trackers and savings
+      responses:
+        "200":
+          description: Breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StoreBreakdown"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +230,215 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+      required: [error]
+
+    Store:
+      type: string
+      enum: [amazon, flipkart]
+
+    TrackerStatus:
+      type: string
+      enum: [active, triggered, paused, error]
+
+    LookupRequest:
+      type: object
+      properties:
+        url:
+          type: string
+      required: [url]
+
+    ProductInfo:
+      type: object
+      properties:
+        store:
+          $ref: "#/components/schemas/Store"
+        title:
+          type: string
+        imageUrl:
+          type: [string, "null"]
+        currentPrice:
+          type: number
+        currency:
+          type: string
+        productUrl:
+          type: string
+      required: [store, title, currentPrice, currency, productUrl]
+
+    CreateTrackerRequest:
+      type: object
+      properties:
+        url:
+          type: string
+        targetPrice:
+          type: number
+        nickname:
+          type: [string, "null"]
+      required: [url, targetPrice]
+
+    UpdateTrackerRequest:
+      type: object
+      properties:
+        targetPrice:
+          type: number
+        nickname:
+          type: [string, "null"]
+        status:
+          $ref: "#/components/schemas/TrackerStatus"
+
+    Tracker:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        store:
+          $ref: "#/components/schemas/Store"
+        title:
+          type: string
+        nickname:
+          type: [string, "null"]
+        imageUrl:
+          type: [string, "null"]
+        productUrl:
+          type: string
+        currency:
+          type: string
+        originalPrice:
+          type: number
+        currentPrice:
+          type: number
+        targetPrice:
+          type: number
+        status:
+          $ref: "#/components/schemas/TrackerStatus"
+        lastCheckedAt:
+          type: [string, "null"]
+          format: date-time
+        lastError:
+          type: [string, "null"]
+        triggeredAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - store
+        - title
+        - productUrl
+        - currency
+        - originalPrice
+        - currentPrice
+        - targetPrice
+        - status
+        - createdAt
+
+    PricePoint:
+      type: object
+      properties:
+        price:
+          type: number
+        checkedAt:
+          type: string
+          format: date-time
+      required: [price, checkedAt]
+
+    TrackerDetail:
+      allOf:
+        - $ref: "#/components/schemas/Tracker"
+        - type: object
+          properties:
+            history:
+              type: array
+              items:
+                $ref: "#/components/schemas/PricePoint"
+          required: [history]
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        trackerId:
+          type: string
+        title:
+          type: string
+        store:
+          $ref: "#/components/schemas/Store"
+        imageUrl:
+          type: [string, "null"]
+        productUrl:
+          type: string
+        currency:
+          type: string
+        priceAtAlert:
+          type: number
+        targetPrice:
+          type: number
+        originalPrice:
+          type: number
+        savings:
+          type: number
+        emailSent:
+          type: boolean
+        sentAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - trackerId
+        - title
+        - store
+        - productUrl
+        - currency
+        - priceAtAlert
+        - targetPrice
+        - originalPrice
+        - savings
+        - emailSent
+        - sentAt
+
+    DashboardStats:
+      type: object
+      properties:
+        totalActive:
+          type: integer
+        totalTriggered:
+          type: integer
+        totalAlertsSent:
+          type: integer
+        totalPotentialSavings:
+          type: number
+        currency:
+          type: string
+      required:
+        - totalActive
+        - totalTriggered
+        - totalAlertsSent
+        - totalPotentialSavings
+        - currency
+
+    StoreBreakdown:
+      type: object
+      properties:
+        store:
+          $ref: "#/components/schemas/Store"
+        trackerCount:
+          type: integer
+        triggeredCount:
+          type: integer
+        totalSavings:
+          type: number
+      required: [store, trackerCount, triggeredCount, totalSavings]
